@@ -487,12 +487,15 @@ function reconcile({items,months}){
       if(po.length&&fp.length&&!po.some(a=>fp.some(b=>a.includes(b)||b.includes(a))))continue;
       if(!link.has(f.id))link.set(f.id,it.id);if(f.colors)colors.add(f.colors)}
     const{id,...d}=it;return{id,data:{...d,colors:[...colors].join("; ").slice(0,800),memo:old&&old.memo||""}}});
-  const changed=[];for(const f of plan){const to=link.get(f.id)||"";const mine=months.some(m=>String(f.gop||"").startsWith("bc-"+m));
+  // khoảng đã có báo cáo thì báo cáo là chuẩn: ẩn luôn dòng lấy từ file Kế hoạch (id "x…", "h…") không khớp mã
+  const covered=new Set(items.map(i=>i.date.slice(0,7))),last=items.reduce((a,i)=>i.date>a?i.date:a,"");let extra=0;
+  const changed=[];for(const f of plan){let to=link.get(f.id)||"";const fm=String(f.date).slice(0,7);
+    if(!to&&/^[xh]/.test(f.id)&&!f.memo&&covered.has(fm)&&(fm<last.slice(0,7)||f.date<=last)){to="bc-"+fm+"-ke-hoach";extra++}const mine=months.some(m=>String(f.gop||"").startsWith("bc-"+m));
     if(to&&to!==f.gop||!to&&mine){const{id,...d}=f;changed.push({id,data:{...d,gop:to}})}}
   const ids=new Set(items.map(i=>i.id)),stale=allFinals.filter(f=>f.src==="bc"&&months.some(m=>f.id.startsWith("bc-"+m+"-"))&&!ids.has(f.id)).map(f=>f.id);
-  return{list,changed,stale,linked:link.size}}
+  return{list,changed,stale,linked:link.size,extra,last}}
 function previewReport(rp){const r=reconcile(rp),n=s=>rp.items.filter(i=>i.status===s).length;
-  form("Nhập báo cáo kiểm hàng",`<p>Đọc được <b>${rp.items.length}</b> lượt final của ${rp.months.length} tháng: <b>${n("Đạt")}</b> đạt, <b>${n("Không đạt")}</b> không đạt${n("Chưa ghi kết quả")?`, ${n("Chưa ghi kết quả")} chưa ghi kết quả`:""}.</p><p>${r.linked} dòng kế hoạch trùng mã sẽ được ẩn đi và thay bằng kết quả thực tế.</p>${rp.skipped?`<p>${rp.skipped} dòng không có ngày nên không nhập.</p>`:""}<p style="font-size:13px;color:var(--mute)">Nhập lại cùng tháng sẽ cập nhật theo file mới, không tạo trùng.</p>`,
+  form("Nhập báo cáo kiểm hàng",`<p>Đọc được <b>${rp.items.length}</b> lượt final của ${rp.months.length} tháng: <b>${n("Đạt")}</b> đạt, <b>${n("Không đạt")}</b> không đạt${n("Chưa ghi kết quả")?`, ${n("Chưa ghi kết quả")} chưa ghi kết quả`:""}.</p><p>Đến ngày ${dmy(r.last)}, app chỉ hiện theo báo cáo: ẩn ${r.linked+r.extra} dòng lấy từ file Kế hoạch (${r.linked} dòng trùng mã, ${r.extra} dòng không có trong báo cáo). Lịch sau ngày này và các năm chưa có báo cáo giữ nguyên.</p>${rp.skipped?`<p>${rp.skipped} dòng không có ngày nên không nhập.</p>`:""}<p style="font-size:13px;color:var(--mute)">Nhập lại cùng tháng sẽ cập nhật theo file mới, không tạo trùng.</p>`,
     async()=>{dlg.querySelector("#save").textContent="Đang nhập, giữ trang mở…";await db.bulk("finals",[...r.list,...r.changed],r.stale);toast("Đã nhập báo cáo.")})}
 
 async function importFile(file){
