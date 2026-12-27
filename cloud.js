@@ -73,6 +73,12 @@
   }
   const db = {
     collection: col => ({ ...query(col), doc: id => docRef(col, id || newId()), add: async d => { const r = docRef(col, newId()); await r.set(d); return r; } }),
+    // ghi nhiều bản ghi một lượt (nhập Excel)
+    bulk: async (col, sets, dels = []) => {
+      for (let i = 0; i < sets.length; i += 200) ok(await sb.from(TABLE).upsert(sets.slice(i, i + 200).map(r => ({ owner: uid, col, id: r.id, data: r.data, updated_at: new Date().toISOString() }))));
+      for (let i = 0; i < dels.length; i += 100) ok(await sb.from(TABLE).delete().eq("col", col).in("id", dels.slice(i, i + 100)));
+      await refresh(col); emit(col);
+    },
     doc: path => { const i = path.lastIndexOf("/"); return docRef(path.slice(0, i), path.slice(i + 1)); }
   };
   const resync = () => new Set([...subs].map(s => s.col)).forEach(c => refresh(c).then(() => emit(c), () => {}));
