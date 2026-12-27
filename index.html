@@ -119,7 +119,7 @@ const customers=()=>[...new Set([...logs,...finals,...sum.data,...tasks].map(x=>
 
 function watchMonth(){unsub&&unsub();logs=[];unsub=logCol(month).limit(1000).onSnapshot(s=>{logs=toList(s).sort((a,b)=>b.date.localeCompare(a.date)||(a.seq||0)-(b.seq||0));render()},fail)}
 
-const APP_VER="Phiên bản 12 (27/12/2026)";
+const APP_VER="Phiên bản 13 (27/12/2026)";
 function verLine(){let el=$("#ver");if(!el){el=document.createElement("p");el.id="ver";el.style.cssText="margin:-6px 0 8px;font-size:12px;color:var(--mute)";$("nav").before(el)}
   const last=allFinals.filter(f=>f.src==="bc").reduce((a,f)=>f.date>a?f.date:a,"");
   el.textContent=APP_VER+" · "+(last?"File tổng hợp: có số liệu đến "+dmy(last):"Chưa nhập file tổng hợp")+(db.bulk?"":" · cloud.js còn bản cũ, cần tải lên lại")}
@@ -339,15 +339,17 @@ function fstat(a){const st=new Set(),po=new Set();a.forEach(f=>{const k=tight(f.
   return{lot:a.length,style:st.size,po:po.size,qty:a.reduce((t,f)=>t+qtyOf(f),0),pass:a.filter(f=>f.status==="Đạt").length,fail:a.filter(f=>f.status==="Không đạt").length}}
 const num=n=>n.toLocaleString("vi-VN");
 const table=(head,rows)=>`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${typeof c==="number"?num(c):esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
-function byCust(title,a){const rows=count(a,f=>f.customer).map(([c])=>{const s=fstat(a.filter(f=>f.customer===c));return[c,s.lot,s.style,s.po,s.qty,s.fail]});
-  return rows.length?`<h2>${title}</h2>`+table(["Khách hàng","Lượt","Mã","PO","Sản lượng","Không đạt"],rows):""}
+// mỗi khách hàng một dòng, tách người kiểm (QA / khách)
+function byCust(a){const line=(name,l)=>{const t=fstat(l),q=l.filter(isQA),x=fstat(q);return[name,x.lot,t.lot-x.lot,t.lot,t.style,t.po,t.qty,x.qty,t.fail]};
+  const rows=count(a,f=>f.customer).map(([c])=>line(c,a.filter(f=>f.customer===c)));
+  return `<h2>Theo từng khách hàng</h2>`+table(["Khách hàng","QA kiểm","Khách kiểm","Tổng lượt","Mã","PO","Sản lượng","SL QA kiểm","Không đạt"],[...rows,line("Tổng cộng",a)])}
 const noReport=()=>allFinals.some(f=>f.src==="bc")?"":`<div class="card" style="margin-top:12px"><b>Chưa nhập file tổng hợp kiểm hàng.</b><p style="margin:4px 0 8px">Phần tổng hợp final chỉ lấy từ file tổng hợp FOB, không lấy từ file Kế hoạch.</p><label class="btn pri" style="margin:0;display:inline-block;color:var(--on-ink)">Nhập file tổng hợp (.xls)<input type="file" id="xfile" accept=".xlsx,.xls" hidden></label></div>`;
 function vSumFinal(){const a=doneFinals();if(!a.length)return noReport()+`<p class="empty">Kỳ này chưa có số liệu từ file tổng hợp.</p>`;
-  const q=a.filter(isQA),x=fstat(q),y=fstat(a);
+  const q=a.filter(isQA),x=fstat(q),y=fstat(a),k=fstat(a.filter(f=>!isQA(f)));
   const months=sum.mode==="year"?uniq(a.map(f=>periodOf(f).slice(5,7))).map(m=>{const b=a.filter(f=>periodOf(f).slice(5,7)===m),s=fstat(b),t=fstat(b.filter(isQA));return[m,s.lot,s.qty,t.lot,t.style,t.qty,s.fail]}):[];
-  return `<h2>Kiểm final (theo file tổng hợp FOB)</h2>`+(sum.mode!=="day"?`<p style="font-size:13px;color:var(--mute)">Tháng, năm tính theo sheet của file tổng hợp (mỗi sheet gồm cả vài ngày cuối tháng trước).</p>`:"")+table(["","QA kiểm","Tất cả"],[["Lượt final",x.lot,y.lot],["Mã hàng",x.style,y.style],["PO",x.po,y.po],["Sản lượng đơn hàng",x.qty,y.qty],["Đạt",x.pass,y.pass],["Không đạt",x.fail,y.fail]])
+  return `<h2>Kiểm final (theo file tổng hợp FOB)</h2>`+(sum.mode!=="day"?`<p style="font-size:13px;color:var(--mute)">Tháng, năm tính theo sheet của file tổng hợp (mỗi sheet gồm cả vài ngày cuối tháng trước).</p>`:"")+table(["Theo người kiểm","QA kiểm","Khách kiểm","Tổng"],[["Lượt final",x.lot,k.lot,y.lot],["Mã hàng",x.style,k.style,y.style],["PO",x.po,k.po,y.po],["Sản lượng đơn hàng",x.qty,k.qty,y.qty],["Đạt",x.pass,k.pass,y.pass],["Không đạt",x.fail,k.fail,y.fail]])
   +`<p><button class="btn sm" data-act="xsumf">Xuất Excel phần final</button></p>`
-  +byCust("QA kiểm theo khách hàng",q)+byCust("Tất cả theo khách hàng",a)
+  +byCust(a)
   +(months.length?`<h2>Theo tháng</h2>`+table(["Tháng","Lượt","Sản lượng","QA lượt","QA mã","QA sản lượng","Không đạt"],months):"")}
 function vSum(){const r=sumRows();
   const pick=sum.mode==="day"?`<input type="date" id="sday" value="${sum.day}">`:sum.mode==="month"?`<input type="month" id="smonth" value="${sum.month}">`:`<input type="number" id="syear" min="2020" max="2100" value="${sum.year}">`;
