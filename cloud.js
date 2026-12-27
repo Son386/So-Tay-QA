@@ -169,7 +169,7 @@
 
   // chỉ xóa file ảnh; chữ và liên kết ảnh giữ nguyên, nạp lại file sao lưu là ảnh hiện lại
   async function cleanPhotos(pics, scope) {
-    const keep = new Set(photosOf((await allRows()).filter(r => r.col.startsWith("logs/") && !inScope(r, scope))));
+    const keep = new Set(photosOf((await allRows()).filter(r => (r.col.startsWith("logs/") || r.col === "samples") && !inScope(r, scope))));
     const del = pics.filter(p => !keep.has(p));
     for (let i = 0; i < del.length; i += 100) ok(await sb.storage.from(BUCKET).remove(del.slice(i, i + 100).map(key)));
     del.forEach(p => urls.set(p, { url: GONE, t: Date.now() })); paint();
@@ -227,7 +227,7 @@
         d.querySelector("#useBar").value = u.used / QUOTA;
         const months = [...new Set(rows.map(dayOf).filter(x => x && x.length >= 7).map(x => x.slice(0, 7)))].sort().reverse();
         const years = [...new Set(months.map(m => m.slice(0, 4)))];
-        const info = s => { const p = photosOf(rows.filter(r => r.col.startsWith("logs/") && inScope(r, s))).filter(x => u.sizes.has(x)); return `${label(s)} · ${p.length} ảnh · ${mb(p.reduce((t, x) => t + u.sizes.get(x), 0))}`; };
+        const info = s => { const p = photosOf(rows.filter(r => (r.col.startsWith("logs/") || r.col === "samples") && inScope(r, s))).filter(x => u.sizes.has(x)); return `${label(s)} · ${p.length} ảnh · ${mb(p.reduce((t, x) => t + u.sizes.get(x), 0))}`; };
         const cur = sel.value || thisMonth();
         sel.replaceChildren(...["", ...years, ...months].map(s => new Option(info(s), s)));
         sel.value = [...sel.options].some(o => o.value === cur) ? cur : "";
