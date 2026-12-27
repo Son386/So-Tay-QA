@@ -183,7 +183,8 @@
     f.onsubmit = async e => {
       e.preventDefault(); $("#msg").textContent = "Đang đăng nhập…";
       const { data, error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.pass.value });
-      if (error) { $("#msg").textContent = /invalid/i.test(error.message) ? "Sai email hoặc mật khẩu." : "Chưa đăng nhập được: " + error.message; return; }
+      if (error) { const m = error.message || "";
+        $("#msg").textContent = (/invalid login credentials/i.test(m) ? "Sai email hoặc mật khẩu." : /api key/i.test(m) ? "Khóa trong config.js chưa đúng." : /not confirmed/i.test(m) ? "Tài khoản chưa được xác nhận email." : "Chưa đăng nhập được.") + " (Supabase: " + m + ")"; return; }
       enter(data.session);
     };
   }
