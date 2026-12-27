@@ -119,8 +119,12 @@ const customers=()=>[...new Set([...logs,...finals,...sum.data,...tasks].map(x=>
 
 function watchMonth(){unsub&&unsub();logs=[];unsub=logCol(month).limit(1000).onSnapshot(s=>{logs=toList(s).sort((a,b)=>b.date.localeCompare(a.date)||(a.seq||0)-(b.seq||0));render()},fail)}
 
+const APP_VER="Phiên bản 11 (27/12/2026)";
+function verLine(){let el=$("#ver");if(!el){el=document.createElement("p");el.id="ver";el.style.cssText="margin:-6px 0 8px;font-size:12px;color:var(--mute)";$("nav").before(el)}
+  const last=allFinals.filter(f=>f.src==="bc").reduce((a,f)=>f.date>a?f.date:a,"");
+  el.textContent=APP_VER+" · "+(last?"File tổng hợp: có số liệu đến "+dmy(last):"Chưa nhập file tổng hợp")+(db.bulk?"":" · cloud.js còn bản cũ, cần tải lên lại")}
 function render(){
-  if(!db)return;
+  if(!db)return;verLine();
   $("nav").innerHTML=[["today","Hôm nay"],["log","Nhật ký"],["final","Lịch kiểm"],["sample","Mẫu"],["sum","Tổng hợp"],["find","Tra cứu"]].map(([k,n])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${n}</button>`).join("");
   const a=document.activeElement, keep=a&&main.contains(a)&&a.id?[a.id,a.selectionStart]:null;
   main.innerHTML={today:vToday,log:vLog,final:vFinal,sample:vSample,sum:vSum,find:vFind}[tab]();
@@ -337,10 +341,11 @@ const num=n=>n.toLocaleString("vi-VN");
 const table=(head,rows)=>`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${typeof c==="number"?num(c):esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
 function byCust(title,a){const rows=count(a,f=>f.customer).map(([c])=>{const s=fstat(a.filter(f=>f.customer===c));return[c,s.lot,s.style,s.po,s.qty,s.fail]});
   return rows.length?`<h2>${title}</h2>`+table(["Khách hàng","Lượt","Mã","PO","Sản lượng","Không đạt"],rows):""}
-function vSumFinal(){const a=doneFinals();if(!a.length)return`<p class="empty">Kỳ này chưa có lượt final nào có kết quả.</p>`;
+const noReport=()=>allFinals.some(f=>f.src==="bc")?"":`<div class="card" style="margin-top:12px"><b>Chưa nhập file tổng hợp kiểm hàng.</b><p style="margin:4px 0 8px">Số liệu bên dưới đang lấy tạm từ file Kế hoạch nên chưa đủ và chưa có QA kiểm.</p><label class="btn pri" style="margin:0;display:inline-block;color:var(--on-ink)">Nhập file tổng hợp (.xls)<input type="file" id="xfile" accept=".xlsx,.xls" hidden></label></div>`;
+function vSumFinal(){const a=doneFinals();if(!a.length)return noReport()+`<p class="empty">Kỳ này chưa có lượt final nào có kết quả.</p>`;
   const q=a.filter(isQA),x=fstat(q),y=fstat(a),wait=sumFinals().filter(due).length;
   const months=sum.mode==="year"?uniq(a.map(f=>periodOf(f).slice(5,7))).map(m=>{const b=a.filter(f=>periodOf(f).slice(5,7)===m),s=fstat(b),t=fstat(b.filter(isQA));return[m,s.lot,s.qty,t.lot,t.style,t.qty,s.fail]}):[];
-  return `<h2>Kiểm final</h2>`+(sum.mode!=="day"?`<p style="font-size:13px;color:var(--mute)">Tháng, năm tính theo sheet của file tổng hợp (mỗi sheet gồm cả vài ngày cuối tháng trước).</p>`:"")+table(["","QA kiểm","Tất cả"],[["Lượt final",x.lot,y.lot],["Mã hàng",x.style,y.style],["PO",x.po,y.po],["Sản lượng đơn hàng",x.qty,y.qty],["Đạt",x.pass,y.pass],["Không đạt",x.fail,y.fail]])
+  return noReport()+`<h2>Kiểm final</h2>`+(sum.mode!=="day"?`<p style="font-size:13px;color:var(--mute)">Tháng, năm tính theo sheet của file tổng hợp (mỗi sheet gồm cả vài ngày cuối tháng trước).</p>`:"")+table(["","QA kiểm","Tất cả"],[["Lượt final",x.lot,y.lot],["Mã hàng",x.style,y.style],["PO",x.po,y.po],["Sản lượng đơn hàng",x.qty,y.qty],["Đạt",x.pass,y.pass],["Không đạt",x.fail,y.fail]])
   +(wait?`<p>Còn ${wait} lịch chờ kiểm trong kỳ.</p>`:"")+`<p><button class="btn sm" data-act="xsumf">Xuất Excel phần final</button></p>`
   +byCust("QA kiểm theo khách hàng",q)+byCust("Tất cả theo khách hàng",a)
   +(months.length?`<h2>Theo tháng</h2>`+table(["Tháng","Lượt","Sản lượng","QA lượt","QA mã","QA sản lượng","Không đạt"],months):"")}
