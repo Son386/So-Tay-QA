@@ -120,17 +120,17 @@ const customers=()=>[...new Set([...logs,...finals,...sum.data,...tasks].map(x=>
 
 function watchMonth(){unsub&&unsub();logs=[];unsub=logCol(month).limit(1000).onSnapshot(s=>{logs=toList(s).sort((a,b)=>b.date.localeCompare(a.date)||(a.seq||0)-(b.seq||0));render()},fail)}
 
-const APP_VER="Phiên bản 16 (28/12/2026)";
+const APP_VER="Phiên bản 18 (28/12/2026)";
 function verLine(){let el=$("#ver");if(!el){el=document.createElement("p");el.id="ver";el.style.cssText="margin:-6px 0 8px;font-size:12px;color:var(--mute)";$("nav").before(el)}
   const last=allFinals.filter(f=>f.src==="bc").reduce((a,f)=>f.date>a?f.date:a,"");
   el.textContent=APP_VER+" · "+(last?"File tổng hợp: có số liệu đến "+dmy(last):"Chưa nhập file tổng hợp")+(db.bulk?"":" · cloud.js còn bản cũ, cần tải lên lại")}
 function render(){
   if(!db)return;verLine();
-  $("nav").innerHTML=[["today","Hôm nay"],["log","Nhật ký"],["final","Lịch kiểm"],["sample","Mẫu"],["sum","Tổng hợp"],["find","Tra cứu"],["docs","Quy trình"]].map(([k,n])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${n}</button>`).join("");
+  $("nav").innerHTML=[["today","Hôm nay"],["log","Nhật ký"],["final","Lịch kiểm"],["sample","Mẫu"],["sum","Tổng hợp"],["find","Tra cứu"],["docs","Quy trình"],["forms","Biểu mẫu"]].map(([k,n])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${n}</button>`).join("");
   const a=document.activeElement, keep=a&&main.contains(a)&&a.id?[a.id,a.selectionStart]:null;
-  main.innerHTML={today:vToday,log:vLog,final:vFinal,sample:vSample,sum:vSum,find:vFind,docs:vDocs}[tab]();
+  main.innerHTML={today:vToday,log:vLog,final:vFinal,sample:vSample,sum:vSum,find:vFind,docs:vDocs,forms:vDocs}[tab]();
   if(keep){const el=document.getElementById(keep[0]);if(el){el.focus();try{el.setSelectionRange(keep[1],keep[1])}catch{}}}
-  $("#fab").hidden=tab==="docs";$("#fab").textContent=tab==="final"?"+ Thêm lịch final":tab==="sample"?"+ Thêm mẫu":"+ Ghi phát sinh";
+  $("#fab").hidden=tab==="docs"||tab==="forms";$("#fab").textContent=tab==="final"?"+ Thêm lịch final":tab==="sample"?"+ Thêm mẫu":"+ Ghi phát sinh";
 }
 
 /* ---------- AQL (ANSI/ASQ Z1.4, mức II, lấy mẫu đơn, kiểm thường) ---------- */
@@ -385,20 +385,24 @@ const size=n=>n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.ceil
 async function loadTexts(){if(dq.texts||dq.loading)return;dq.loading=true;render();
   try{const snap=await db.collection("doctext").limit(10000).get();dq.texts=new Map(snap.docs.map(x=>{const t=x.data().text||"";return[x.id,{t,n:plain(t)}]}))}catch{toast("Chưa tải được nội dung tài liệu, thử lại.")}
   dq.loading=false;render()}
-function docHits(){const q=plain(dq.q).trim(),keys=dq.stage?[dq.stage,...STAGES[dq.stage]].map(plain):null;
-  return docs.map(d=>{const head=plain([d.name,d.folder,d.tags].join(" ")),x=dq.texts&&dq.texts.get(d.id),body=x?x.n:"";
+// "bm" = biểu mẫu, "qt" = quy trình/hướng dẫn; chưa chọn tay thì đoán theo tên "BM…" hoặc thư mục "Biểu mẫu"
+const kindOf=d=>d.kind||(/(^|[^A-Z])BM[ _.\-]*\d|BIEU ?MAU/.test(plain(d.name+" "+(d.folder||"")))?"bm":"qt");
+const curKind=()=>tab==="forms"?"bm":"qt";
+function docHits(kind=curKind()){const q=plain(dq.q).trim(),keys=dq.stage?[dq.stage,...STAGES[dq.stage]].map(plain):null;
+  return docs.filter(d=>kindOf(d)===kind).map(d=>{const head=plain([d.name,d.folder,d.tags].join(" ")),x=dq.texts&&dq.texts.get(d.id),body=x?x.n:"";
     if(keys&&!plain(d.tags).includes(plain(dq.stage))&&!keys.slice(1).some(k=>head.includes(k)||body.includes(k)))return null;
     let snip="";if(q){const i=body.indexOf(q);if(i>=0)snip="…"+x.t.slice(Math.max(0,i-60),i+q.length+90)+"…";else if(!q.split(/\s+/).every(w=>head.includes(w)))return null}
     return{d,snip,score:q&&head.includes(q)?0:1}}).filter(Boolean).sort((a,b)=>a.score-b.score||a.d.name.localeCompare(b.d.name,"vi",{numeric:true}))}
-const docRow=({d,snip})=>`<div class="card"><div class="txt"><b>${esc(d.name)}</b></div><div class="head" style="margin:4px 0 0"><span class="tag">${esc(grpOf(d))}</span>${d.tags?`<span class="tag warn">${esc(d.tags)}</span>`:""}<span style="font-size:12px;color:var(--mute)">${size(d.size)}${d.hasText?"":" · chỉ tìm theo tên"}</span><span class="acts"><button class="btn sm pri" data-docopen="${d.id}">Mở</button><button class="btn sm" data-docedit="${d.id}">Sửa</button></span></div>${snip?`<div class="txt" style="font-size:13px;color:var(--mute)">${esc(snip)}</div>`:""}</div>`;
-function vDocs(){const searching=dq.q.trim().length>=2||dq.stage;
-  let h=`<div class="row" style="margin-top:12px"><input id="docq" type="search" autocomplete="off" placeholder="Tìm trong quy trình: kim gãy, QT10…" value="${esc(dq.q)}" style="font-size:16px"><select id="docstage" aria-label="Công đoạn">${opts(Object.keys(STAGES),dq.stage,"Mọi công đoạn")}</select></div>
+const docRow=({d,snip})=>`<div class="card"><div class="txt"><b>${esc(d.name)}</b></div><div class="head" style="margin:4px 0 0"><span class="tag">${esc(grpOf(d))}</span>${d.tags?`<span class="tag warn">${esc(d.tags)}</span>`:""}<span style="font-size:12px;color:var(--mute)">${size(d.size)}${d.hasText?"":" · chỉ tìm theo tên"}</span><span class="acts"><button class="btn sm pri" data-docopen="${d.id}">Mở</button><button class="btn sm" data-docmove="${d.id}">${kindOf(d)==="bm"?"→ Quy trình":"→ Biểu mẫu"}</button><button class="btn sm" data-docedit="${d.id}">Sửa</button></span></div>${snip?`<div class="txt" style="font-size:13px;color:var(--mute)">${esc(snip)}</div>`:""}</div>`;
+function vDocs(){const searching=dq.q.trim().length>=2||dq.stage,kind=curKind(),bm=kind==="bm",mine=docs.filter(d=>kindOf(d)===kind);
+  let h=`<div class="row" style="margin-top:12px"><input id="docq" type="search" autocomplete="off" placeholder="${bm?"Tìm biểu mẫu: độ ẩm, BM01…":"Tìm trong quy trình: kim gãy, QT10…"}" value="${esc(dq.q)}" style="font-size:16px"><select id="docstage" aria-label="Công đoạn">${opts(Object.keys(STAGES),dq.stage,"Mọi công đoạn")}</select></div>
   <div class="row" style="margin-top:8px"><label class="btn pri" style="margin:0;color:var(--on-ink)">Tải cả thư mục<input type="file" id="dfolder" webkitdirectory multiple hidden></label><label class="btn" style="margin:0;color:var(--fg);font-size:15px">Tải từng file<input type="file" id="dfiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png" hidden></label></div>
   <p id="docmsg" style="white-space:pre-wrap;margin:8px 0">${esc(dq.msg)}</p>`;
-  if(!docs.length)return h+`<p class="empty">Chưa có tài liệu. Trên máy tính, bấm “Tải cả thư mục” và chọn thư mục quy trình.</p>`;
+  const other=searching&&!dq.loading?docHits(bm?"qt":"bm").length:0,hint=other?`<p><button class="btn sm" data-act="docother">Có ${other} kết quả bên ${bm?"Quy trình":"Biểu mẫu"}</button></p>`:"";
+  if(!mine.length&&!searching)return h+`<p class="empty">${bm?"Chưa có biểu mẫu. Bấm “Tải cả thư mục” hoặc “Tải từng file” ở đây, hoặc bấm “→ Biểu mẫu” trên tài liệu bên Quy trình.":"Chưa có tài liệu. Trên máy tính, bấm “Tải cả thư mục” và chọn thư mục quy trình."}</p>`;
   if(searching){if(dq.loading)return h+`<p class="empty">Đang tìm trong nội dung…</p>`;const r=docHits();
-    return h+`<p style="color:var(--mute);margin:4px 0">${r.length} tài liệu</p>`+(r.slice(0,dq.max).map(docRow).join("")||`<p class="empty">Không thấy. Thử ít từ hơn.</p>`)+(r.length>dq.max?`<button class="btn" data-act="docmore">Xem thêm</button>`:"")}
-  const g=new Map();docs.forEach(d=>{const k=grpOf(d);(g.get(k)||g.set(k,[]).get(k)).push(d)});
+    return h+hint+`<p style="color:var(--mute);margin:4px 0">${r.length} ${bm?"biểu mẫu":"tài liệu"}</p>`+(r.slice(0,dq.max).map(docRow).join("")||`<p class="empty">Không thấy. Thử ít từ hơn.</p>`)+(r.length>dq.max?`<button class="btn" data-act="docmore">Xem thêm</button>`:"")}
+  const g=new Map();mine.forEach(d=>{const k=grpOf(d);(g.get(k)||g.set(k,[]).get(k)).push(d)});
   return h+[...g].sort((a,b)=>a[0].localeCompare(b[0],"vi",{numeric:true})).map(([k,l])=>{const title=l.map(d=>d.folder).find(f=>f&&f.length>5)||k,open=dq.open.has(k);
     return`<div class="card" style="grid-column:1/-1"><button class="btn" data-grp="${esc(k)}" aria-expanded="${open}" style="width:100%;text-align:left">${open?"▾":"▸"} <b>${esc(title)}</b> (${l.length})</button>${open?l.sort((a,b)=>a.name.localeCompare(b.name,"vi",{numeric:true})).map(d=>docRow({d,snip:""})).join(""):""}</div>`}).join("")}
 function loadScript(u){return new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=no;document.head.append(e)})}
@@ -412,22 +416,23 @@ async function textOf(f){const ext=f.name.split(".").pop().toLowerCase();let t="
 async function importDocs(list){if(!files)return toast("Chỗ này không lưu file được. Hãy mở app trên trình duyệt (bản cloud.js mới).");if(dq.busy)return toast("Đang tải, đợi một chút.");
   const all=[...list].filter(f=>DOCEXT.test(f.name)&&!f.name.startsWith("~$"));if(!all.length)return toast("Không có file PDF, Word, Excel hay ảnh nào.");
   dq.busy=true;let done=0,same=0;const bad=[];const say=m=>{dq.msg=m;const el=$("#docmsg");if(el)el.textContent=m};
-  const have=new Set(docs.map(d=>d.name+"|"+d.size));
+  const have=new Map(docs.map(d=>[d.name+"|"+d.size,d])),toForms=tab==="forms";
   for(const [i,f] of all.entries()){const parts=(f.webkitRelativePath||f.name).split("/"),name=f.name.normalize("NFC");
     const folder=(parts.length>2?parts[1]:parts.length===2&&/QT\s*\.?\s*\d/i.test(parts[0])?parts[0]:"").normalize("NFC");
     say(`Đang tải ${i+1}/${all.length}: ${name}\nGiữ trang mở, đừng tắt máy.`);
-    if(have.has(name+"|"+f.size)){same++;continue}
+    const old=have.get(name+"|"+f.size);
+    if(old){same++;if(toForms&&old.id&&kindOf(old)!=="bm")try{const{id,...o}=old;await db.collection("docs").doc(id).set({...o,kind:"bm"})}catch(e){bad.push(name)}continue}
     if(f.size>50*1048576){bad.push(name+" (lớn hơn 50 MB)");continue}
     try{let h=5381;for(const c of folder+"/"+name+"/"+f.size)h=(h*33^c.codePointAt(0))>>>0;const id="d"+h.toString(36),ext=name.split(".").pop().toLowerCase();
       const text=await textOf(f);await files.put("docs/"+id+"."+ext,f);
       if(text)await db.collection("doctext").doc(id).set({text});
-      await db.collection("docs").doc(id).set({name,folder,ext,size:f.size,tags:"",hasText:text.length>40,added:today()});have.add(name+"|"+f.size);done++}
+      await db.collection("docs").doc(id).set({name,folder,ext,size:f.size,tags:"",hasText:text.length>40,added:today(),...(toForms?{kind:"bm"}:{})});have.set(name+"|"+f.size,{});done++}
     catch(e){console.warn(e);bad.push(name)}}
   dq.busy=false;dq.texts=null;say(`Đã tải ${done} tài liệu.${same?` ${same} file đã có từ trước.`:""}${bad.length?`\nChưa tải được ${bad.length}: ${bad.slice(0,8).join("; ")}`:""}`);render();if(dq.q||dq.stage)loadTexts()}
 async function openDoc(id){const d=docs.find(x=>x.id===id);if(!d||!files)return;const w=window.open("","_blank");
   try{const u=await files.url("docs/"+id+"."+d.ext,/^(pdf|jpe?g|png)$/.test(d.ext)?null:d.name);if(w)w.location=u;else location.href=u}catch{w&&w.close();toast("Chưa mở được file, thử lại.")}}
-function editDoc(d){form("Sửa tài liệu",`${F("Tên","name",d.name,"text","required")}${F("Thư mục / quy trình (vd: QT10)","folder",d.folder||"")}${F("Công đoạn liên quan","tags",d.tags||"","text",'list="stg"')}<datalist id="stg">${Object.keys(STAGES).map(k=>`<option value="${k}">`).join("")}</datalist>`,
-  v=>{const{id,...old}=d;return db.collection("docs").doc(id).set({...old,...clean(v,["name","folder","tags"])})},
+function editDoc(d){form("Sửa tài liệu",`${F("Tên","name",d.name,"text","required")}<label>Mục<select name="kind"><option value="qt">Quy trình</option><option value="bm" ${kindOf(d)==="bm"?"selected":""}>Biểu mẫu</option></select></label>${F("Thư mục / quy trình (vd: QT10)","folder",d.folder||"")}${F("Công đoạn liên quan","tags",d.tags||"","text",'list="stg"')}<datalist id="stg">${Object.keys(STAGES).map(k=>`<option value="${k}">`).join("")}</datalist>`,
+  v=>{const{id,...old}=d;return db.collection("docs").doc(id).set({...old,...clean(v,["name","folder","tags","kind"])})},
   async()=>{await files.remove("docs/"+d.id+"."+d.ext);await db.collection("doctext").doc(d.id).delete();await db.collection("docs").doc(d.id).delete();dq.texts&&dq.texts.delete(d.id)})}
 
 /* ---------- Biểu mẫu ---------- */
@@ -641,12 +646,14 @@ async function importFile(file){
 
 /* ---------- Sự kiện ---------- */
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b||!db||b.closest("form"))return;const d=b.dataset;
-  if(d.tab){tab=d.tab;render();if(tab==="sum")loadSum(true);if(tab==="find")loadFind();if(tab==="docs"&&(dq.q||dq.stage))loadTexts()}
+  if(d.tab){if(d.tab!==tab&&!dq.busy)Object.assign(dq,{q:"",stage:"",msg:"",max:40});tab=d.tab;render();if(tab==="sum")loadSum(true);if(tab==="find")loadFind();if((tab==="docs"||tab==="forms")&&(dq.q||dq.stage))loadTexts()}
   else if(d.find!=null){find.q=d.find;find.max=30;tab="find";render();loadFind();window.scrollTo(0,0)}
   else if(d.act==="findmore"){find.max+=30;render()}
   else if(d.act==="findadd"){const f=findHits().finals[0];editLog({date:today(),customer:f?f.customer:"",style:f?f.style:find.q.trim(),po:f?f.po:"",type:"Final"})}
   else if(b.id==="fab")tab==="final"?editFinal({}):tab==="sample"?editSample({date:sm.mode==="day"?sm.day:today()}):editLog({date:today()});
   else if(d.docopen)openDoc(d.docopen);
+  else if(d.docmove){const x=docs.find(y=>y.id===d.docmove);if(x){const{id,...o}=x,kind=kindOf(x)==="bm"?"qt":"bm";try{await db.collection("docs").doc(id).set({...o,kind});toast("Đã chuyển sang "+(kind==="bm"?"Biểu mẫu":"Quy trình"))}catch(e){fail(e)}}}
+  else if(d.act==="docother"){tab=tab==="forms"?"docs":"forms";dq.max=40;render()}
   else if(d.docedit)editDoc(docs.find(x=>x.id===d.docedit));
   else if(d.grp!=null){dq.open.has(d.grp)?dq.open.delete(d.grp):dq.open.add(d.grp);render()}
   else if(d.godoc!=null){dq.q=d.godoc;dq.stage="";tab="docs";render();loadTexts();window.scrollTo(0,0)}
