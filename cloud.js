@@ -113,7 +113,14 @@
   }
   const downloads = { save: async ({ filename, data }) => saveBlob(filename, data instanceof Blob ? data : new Blob([data])) };
 
-  window.claude = { use: n => readyP.then(() => ({ db, assets, downloads })[n] || null) };
+  /* ---------- tài liệu quy trình (nằm trong kho riêng, chỉ tài khoản này xem được) ---------- */
+  const files = {
+    put: upload,
+    url: async (p, downloadName) => ok(await sb.storage.from(BUCKET).createSignedUrl(key(p), 3600, downloadName ? { download: downloadName } : undefined)).signedUrl,
+    remove: async p => { ok(await sb.storage.from(BUCKET).remove([key(p)])); }
+  };
+
+  window.claude = { use: n => readyP.then(() => ({ db, assets, downloads, files })[n] || null) };
 
   /* ---------- nạp dữ liệu cũ / sao lưu ---------- */
   async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const x = items[i++]; for (let t = 0; ; t++) { try { await fn(x); break; } catch (e) { if (t >= 3) throw e; await new Promise(r => setTimeout(r, 1000 * (t + 1))); } } } })); }
@@ -141,9 +148,9 @@
   // đường dẫn ảnh -> số byte đang nằm trên kho
   async function fileSizes() {
     const m = new Map();
-    for (const dir of ["img", "_blob"]) for (let offset = 0; ; offset += 1000) {
+    for (const dir of ["img", "_blob", "docs"]) for (let offset = 0; ; offset += 1000) {
       const list = ok(await sb.storage.from(BUCKET).list(uid + "/" + dir, { limit: 1000, offset }));
-      list.forEach(f => f.metadata && m.set((dir === "img" ? "img/" : "/_blob/") + f.name, f.metadata.size || 0));
+      list.forEach(f => f.metadata && m.set((dir === "_blob" ? "/_blob/" : dir + "/") + f.name, f.metadata.size || 0));
       if (list.length < 1000) break;
     }
     return m;
@@ -223,7 +230,7 @@
       }
       async function refreshInfo() {
         const [rows, u] = [await allRows(), await usage()];
-        d.querySelector("#useTxt").textContent = `Ảnh đã dùng ${mb(u.used)} trên 1 GB (${Math.round(u.used / QUOTA * 100)}%)` + (u.used >= QUOTA * WARN ? ". Sắp đầy, nên sao lưu rồi dọn ảnh cũ." : "");
+        d.querySelector("#useTxt").textContent = `Đã dùng (ảnh và tài liệu) ${mb(u.used)} trên 1 GB (${Math.round(u.used / QUOTA * 100)}%)` + (u.used >= QUOTA * WARN ? ". Sắp đầy, nên sao lưu rồi dọn ảnh cũ." : "");
         d.querySelector("#useBar").value = u.used / QUOTA;
         const months = [...new Set(rows.map(dayOf).filter(x => x && x.length >= 7).map(x => x.slice(0, 7)))].sort().reverse();
         const years = [...new Set(months.map(m => m.slice(0, 4)))];
@@ -267,7 +274,7 @@
     usage().then(u => {
       if (u.used < QUOTA * WARN) return;
       const t = $("#toast"); if (!t) return;
-      t.textContent = `Kho ảnh đã dùng ${Math.round(u.used / QUOTA * 100)}%. Bấm ⚙ để sao lưu và dọn ảnh cũ.`; t.hidden = false; setTimeout(() => (t.hidden = true), 8000);
+      t.textContent = `Kho đã dùng ${Math.round(u.used / QUOTA * 100)}%. Bấm ⚙ để sao lưu và dọn ảnh cũ.`; t.hidden = false; setTimeout(() => (t.hidden = true), 8000);
     }, () => {});
   }
   async function start() {

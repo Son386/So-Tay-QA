@@ -21,7 +21,8 @@ body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--font)}
 .wrap{max-width:920px;margin:0 auto;padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1{font-size:20px;margin:4px 0 10px}
 @media(min-width:1000px){.wrap{max-width:1160px}main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;align-items:start}main>:not(.card){grid-column:1/-1}main>button{justify-self:start}}h2{font-size:15px;margin:22px 0 8px}
-nav{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;display:flex;gap:2px;overflow-x:auto;padding-block:6px;border-bottom:1px solid var(--line)}
+@media(max-width:620px){nav button{flex:1 0 23%!important}}
+nav{flex-wrap:wrap;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;display:flex;gap:2px;overflow-x:auto;padding-block:6px;border-bottom:1px solid var(--line)}
 nav button{flex:1 0 auto;min-width:0;border:0;background:none;color:var(--mute);padding:8px 3px;border-radius:8px;font-weight:600;font-size:12.5px;white-space:nowrap}
 nav button[aria-selected="true"]{background:var(--ink);color:var(--on-ink)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -119,17 +120,17 @@ const customers=()=>[...new Set([...logs,...finals,...sum.data,...tasks].map(x=>
 
 function watchMonth(){unsub&&unsub();logs=[];unsub=logCol(month).limit(1000).onSnapshot(s=>{logs=toList(s).sort((a,b)=>b.date.localeCompare(a.date)||(a.seq||0)-(b.seq||0));render()},fail)}
 
-const APP_VER="Phiên bản 15 (27/12/2026)";
+const APP_VER="Phiên bản 16 (28/12/2026)";
 function verLine(){let el=$("#ver");if(!el){el=document.createElement("p");el.id="ver";el.style.cssText="margin:-6px 0 8px;font-size:12px;color:var(--mute)";$("nav").before(el)}
   const last=allFinals.filter(f=>f.src==="bc").reduce((a,f)=>f.date>a?f.date:a,"");
   el.textContent=APP_VER+" · "+(last?"File tổng hợp: có số liệu đến "+dmy(last):"Chưa nhập file tổng hợp")+(db.bulk?"":" · cloud.js còn bản cũ, cần tải lên lại")}
 function render(){
   if(!db)return;verLine();
-  $("nav").innerHTML=[["today","Hôm nay"],["log","Nhật ký"],["final","Lịch kiểm"],["sample","Mẫu"],["sum","Tổng hợp"],["find","Tra cứu"]].map(([k,n])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${n}</button>`).join("");
+  $("nav").innerHTML=[["today","Hôm nay"],["log","Nhật ký"],["final","Lịch kiểm"],["sample","Mẫu"],["sum","Tổng hợp"],["find","Tra cứu"],["docs","Quy trình"]].map(([k,n])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${n}</button>`).join("");
   const a=document.activeElement, keep=a&&main.contains(a)&&a.id?[a.id,a.selectionStart]:null;
-  main.innerHTML={today:vToday,log:vLog,final:vFinal,sample:vSample,sum:vSum,find:vFind}[tab]();
+  main.innerHTML={today:vToday,log:vLog,final:vFinal,sample:vSample,sum:vSum,find:vFind,docs:vDocs}[tab]();
   if(keep){const el=document.getElementById(keep[0]);if(el){el.focus();try{el.setSelectionRange(keep[1],keep[1])}catch{}}}
-  $("#fab").hidden=false;$("#fab").textContent=tab==="final"?"+ Thêm lịch final":tab==="sample"?"+ Thêm mẫu":"+ Ghi phát sinh";
+  $("#fab").hidden=tab==="docs";$("#fab").textContent=tab==="final"?"+ Thêm lịch final":tab==="sample"?"+ Thêm mẫu":"+ Ghi phát sinh";
 }
 
 /* ---------- AQL (ANSI/ASQ Z1.4, mức II, lấy mẫu đơn, kiểm thường) ---------- */
@@ -156,10 +157,10 @@ function due(f){const t=today();if(f.status!=="Chờ kiểm"&&f.status!=="Dời 
 let audits=[];
 const daysTo=d=>Math.round((new Date(d+"T12:00")-new Date(today()+"T12:00"))/864e5);
 function auditCard(a){const n=daysTo(a.date),d=a.result?null:n<0?["bad","Quá hạn "+(-n)+" ngày"]:n===0?["bad","Hôm nay"]:[n<=warn?"warn":"","Còn "+n+" ngày"];
-  return `<div class="card"><div class="head"><b>${wd(a.date)} ${a.date.slice(0,4)===today().slice(0,4)?dm(a.date):dmy(a.date)}</b><span class="tag warn">Audit</span><span class="cust">${esc(a.customer)}</span>${d?`<span class="tag ${d[0]}">${d[1]}</span>`:`<span class="tag ${a.result==="Đạt"?"ok":a.result==="Không đạt"?"bad":"warn"}">${esc(a.result)}</span>`}<span class="acts"><button class="btn sm" data-audit="${a.id}">Sửa</button></span></div><div class="txt">${[a.factory,a.content].filter(Boolean).map(esc).join("\n")}${a.note?"\nGhi chú: "+esc(a.note):""}</div></div>`}
+  return `<div class="card"><div class="head"><b>${wd(a.date)} ${a.date.slice(0,4)===today().slice(0,4)?dm(a.date):dmy(a.date)}</b><span class="tag warn">Audit</span><span class="cust">${esc(a.customer)}</span>${d?`<span class="tag ${d[0]}">${d[1]}</span>`:`<span class="tag ${a.result==="Đạt"?"ok":a.result==="Không đạt"?"bad":"warn"}">${esc(a.result)}</span>`}<span class="acts">${a.docq?`<button class="btn sm" data-godoc="${esc(a.docq)}">Tài liệu</button>`:""}<button class="btn sm" data-audit="${a.id}">Sửa</button></span></div><div class="txt">${[a.factory,a.content].filter(Boolean).map(esc).join("\n")}${a.note?"\nGhi chú: "+esc(a.note):""}</div></div>`}
 function editAudit(a){
-  form(a.id?"Sửa lịch audit":"Thêm lịch audit",`<div class="two">${F("Ngày audit","date",a.date||today(),"date","required")}${custF(a.customer||"")}</div>${F("Xưởng / đơn vị","factory",a.factory||"")}<label>Nội dung đánh giá, cần chuẩn bị<textarea name="content" rows="3">${esc(a.content)}</textarea></label>${S("Kết quả","result",["","Đạt","Cần khắc phục","Không đạt"],a.result||"")}${F("Ghi chú","note",a.note||"")}`,
-    v=>{const d=clean(v,["date","customer","factory","content","result","note"]);return a.id?db.collection("audits").doc(a.id).set(d):db.collection("audits").add(d)},
+  form(a.id?"Sửa lịch audit":"Thêm lịch audit",`<div class="two">${F("Ngày audit","date",a.date||today(),"date","required")}${custF(a.customer||"")}</div>${F("Xưởng / đơn vị","factory",a.factory||"")}<label>Nội dung đánh giá, cần chuẩn bị<textarea name="content" rows="3">${esc(a.content)}</textarea></label>${F("Tài liệu cần xem (từ khóa, vd: QT10, kim gãy)","docq",a.docq||"")}${S("Kết quả","result",["","Đạt","Cần khắc phục","Không đạt"],a.result||"")}${F("Ghi chú","note",a.note||"")}`,
+    v=>{const d=clean(v,["date","customer","factory","content","docq","result","note"]);return a.id?db.collection("audits").doc(a.id).set(d):db.collection("audits").add(d)},
     a.id?()=>db.collection("audits").doc(a.id).delete():null)}
 function vToday(){
   const t=today(), open=finals.filter(due), oa=audits.filter(a=>!a.result);
@@ -375,6 +376,60 @@ async function saveXlsx(name,rows){if(!dl)return toast("Ở đây không tải f
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(rows);ws["!cols"]=Object.keys(rows[0]).map(k=>({wch:/Nội dung|Ghi chú/.test(k)?60:16}));XLSX.utils.book_append_sheet(wb,ws,"QA");
   try{await dl.save({filename:name,data:XLSX.write(wb,{type:"array",bookType:"xlsx"})})}catch(e){if(e.code!=="declined")toast("Chưa xuất được file.")}}
 
+/* ---------- Quy trình / hướng dẫn ---------- */
+const STAGES={"Kho NPL":["kho nguyên","nguyên phụ liệu","NPL","kiểm vải"],"Cắt":["công đoạn cắt","trải vải","bàn cắt","tổ cắt"],"May":["công đoạn may","chuyền may","tổ may"],"Là":["công đoạn là","bàn là","là hơi"],"Đóng gói":["đóng gói","đóng hòm","đóng thùng","gấp gói"],"QA/Audit":["đánh giá","audit","kiểm final","kiểm tra chất lượng"]};
+const DOCEXT=/\.(pdf|docx?|xlsx?|pptx?|jpe?g|png)$/i;
+let docs=[],files,dq={q:"",stage:"",open:new Set(),texts:null,loading:false,msg:"",busy:false,max:40};
+const grpOf=d=>{const m=(d.folder||"").match(/QT\s*\.?\s*0*(\d+)/i)||d.name.match(/QT\s*\.?\s*0*(\d+)/i);return m?"QT"+pad(+m[1]):d.folder||"Tài liệu chung"};
+const size=n=>n>=1048576?(n/1048576).toFixed(1).replace(".",",")+" MB":Math.ceil(n/1024)+" KB";
+async function loadTexts(){if(dq.texts||dq.loading)return;dq.loading=true;render();
+  try{const snap=await db.collection("doctext").limit(10000).get();dq.texts=new Map(snap.docs.map(x=>{const t=x.data().text||"";return[x.id,{t,n:plain(t)}]}))}catch{toast("Chưa tải được nội dung tài liệu, thử lại.")}
+  dq.loading=false;render()}
+function docHits(){const q=plain(dq.q).trim(),keys=dq.stage?[dq.stage,...STAGES[dq.stage]].map(plain):null;
+  return docs.map(d=>{const head=plain([d.name,d.folder,d.tags].join(" ")),x=dq.texts&&dq.texts.get(d.id),body=x?x.n:"";
+    if(keys&&!plain(d.tags).includes(plain(dq.stage))&&!keys.slice(1).some(k=>head.includes(k)||body.includes(k)))return null;
+    let snip="";if(q){const i=body.indexOf(q);if(i>=0)snip="…"+x.t.slice(Math.max(0,i-60),i+q.length+90)+"…";else if(!q.split(/\s+/).every(w=>head.includes(w)))return null}
+    return{d,snip,score:q&&head.includes(q)?0:1}}).filter(Boolean).sort((a,b)=>a.score-b.score||a.d.name.localeCompare(b.d.name,"vi",{numeric:true}))}
+const docRow=({d,snip})=>`<div class="card"><div class="txt"><b>${esc(d.name)}</b></div><div class="head" style="margin:4px 0 0"><span class="tag">${esc(grpOf(d))}</span>${d.tags?`<span class="tag warn">${esc(d.tags)}</span>`:""}<span style="font-size:12px;color:var(--mute)">${size(d.size)}${d.hasText?"":" · chỉ tìm theo tên"}</span><span class="acts"><button class="btn sm pri" data-docopen="${d.id}">Mở</button><button class="btn sm" data-docedit="${d.id}">Sửa</button></span></div>${snip?`<div class="txt" style="font-size:13px;color:var(--mute)">${esc(snip)}</div>`:""}</div>`;
+function vDocs(){const searching=dq.q.trim().length>=2||dq.stage;
+  let h=`<div class="row" style="margin-top:12px"><input id="docq" type="search" autocomplete="off" placeholder="Tìm trong quy trình: kim gãy, QT10…" value="${esc(dq.q)}" style="font-size:16px"><select id="docstage" aria-label="Công đoạn">${opts(Object.keys(STAGES),dq.stage,"Mọi công đoạn")}</select></div>
+  <div class="row" style="margin-top:8px"><label class="btn pri" style="margin:0;color:var(--on-ink)">Tải cả thư mục<input type="file" id="dfolder" webkitdirectory multiple hidden></label><label class="btn" style="margin:0;color:var(--fg);font-size:15px">Tải từng file<input type="file" id="dfiles" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png" hidden></label></div>
+  <p id="docmsg" style="white-space:pre-wrap;margin:8px 0">${esc(dq.msg)}</p>`;
+  if(!docs.length)return h+`<p class="empty">Chưa có tài liệu. Trên máy tính, bấm “Tải cả thư mục” và chọn thư mục quy trình.</p>`;
+  if(searching){if(dq.loading)return h+`<p class="empty">Đang tìm trong nội dung…</p>`;const r=docHits();
+    return h+`<p style="color:var(--mute);margin:4px 0">${r.length} tài liệu</p>`+(r.slice(0,dq.max).map(docRow).join("")||`<p class="empty">Không thấy. Thử ít từ hơn.</p>`)+(r.length>dq.max?`<button class="btn" data-act="docmore">Xem thêm</button>`:"")}
+  const g=new Map();docs.forEach(d=>{const k=grpOf(d);(g.get(k)||g.set(k,[]).get(k)).push(d)});
+  return h+[...g].sort((a,b)=>a[0].localeCompare(b[0],"vi",{numeric:true})).map(([k,l])=>{const title=l.map(d=>d.folder).find(f=>f&&f.length>5)||k,open=dq.open.has(k);
+    return`<div class="card" style="grid-column:1/-1"><button class="btn" data-grp="${esc(k)}" aria-expanded="${open}" style="width:100%;text-align:left">${open?"▾":"▸"} <b>${esc(title)}</b> (${l.length})</button>${open?l.sort((a,b)=>a.name.localeCompare(b.name,"vi",{numeric:true})).map(d=>docRow({d,snip:""})).join(""):""}</div>`}).join("")}
+function loadScript(u){return new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=no;document.head.append(e)})}
+async function textOf(f){const ext=f.name.split(".").pop().toLowerCase();let t="";
+  try{if(ext==="pdf"){const base="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";if(!window.pdfjsLib){await loadScript(base+"pdf.min.js");pdfjsLib.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.js"}
+      const task=pdfjsLib.getDocument({data:await f.arrayBuffer()}),pdf=await task.promise;for(let i=1;i<=pdf.numPages&&t.length<400000;i++){const c=await(await pdf.getPage(i)).getTextContent();t+=c.items.map(x=>x.str+(x.hasEOL?" ":"")).join("")+" "}await task.destroy()}
+    else if(ext==="docx"&&window.JSZip){const z=await JSZip.loadAsync(await f.arrayBuffer());t=(await z.file("word/document.xml").async("string")).replace(/<\/w:p>/g," ").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")}
+    else if(/^xlsx?$/.test(ext)&&window.XLSX){const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});t=wb.SheetNames.map(n=>XLSX.utils.sheet_to_csv(wb.Sheets[n],{blankrows:false}).replace(/,+/g," ")).join(" ")}
+  }catch(e){console.warn(f.name,e)}
+  return t.normalize("NFC").replace(/\u0000/g,"").replace(/\s+/g," ").trim().slice(0,400000)}
+async function importDocs(list){if(!files)return toast("Chỗ này không lưu file được. Hãy mở app trên trình duyệt (bản cloud.js mới).");if(dq.busy)return toast("Đang tải, đợi một chút.");
+  const all=[...list].filter(f=>DOCEXT.test(f.name)&&!f.name.startsWith("~$"));if(!all.length)return toast("Không có file PDF, Word, Excel hay ảnh nào.");
+  dq.busy=true;let done=0,same=0;const bad=[];const say=m=>{dq.msg=m;const el=$("#docmsg");if(el)el.textContent=m};
+  const have=new Set(docs.map(d=>d.name+"|"+d.size));
+  for(const [i,f] of all.entries()){const parts=(f.webkitRelativePath||f.name).split("/"),name=f.name.normalize("NFC");
+    const folder=(parts.length>2?parts[1]:parts.length===2&&/QT\s*\.?\s*\d/i.test(parts[0])?parts[0]:"").normalize("NFC");
+    say(`Đang tải ${i+1}/${all.length}: ${name}\nGiữ trang mở, đừng tắt máy.`);
+    if(have.has(name+"|"+f.size)){same++;continue}
+    if(f.size>50*1048576){bad.push(name+" (lớn hơn 50 MB)");continue}
+    try{let h=5381;for(const c of folder+"/"+name+"/"+f.size)h=(h*33^c.codePointAt(0))>>>0;const id="d"+h.toString(36),ext=name.split(".").pop().toLowerCase();
+      const text=await textOf(f);await files.put("docs/"+id+"."+ext,f);
+      if(text)await db.collection("doctext").doc(id).set({text});
+      await db.collection("docs").doc(id).set({name,folder,ext,size:f.size,tags:"",hasText:text.length>40,added:today()});have.add(name+"|"+f.size);done++}
+    catch(e){console.warn(e);bad.push(name)}}
+  dq.busy=false;dq.texts=null;say(`Đã tải ${done} tài liệu.${same?` ${same} file đã có từ trước.`:""}${bad.length?`\nChưa tải được ${bad.length}: ${bad.slice(0,8).join("; ")}`:""}`);render();if(dq.q||dq.stage)loadTexts()}
+async function openDoc(id){const d=docs.find(x=>x.id===id);if(!d||!files)return;const w=window.open("","_blank");
+  try{const u=await files.url("docs/"+id+"."+d.ext,/^(pdf|jpe?g|png)$/.test(d.ext)?null:d.name);if(w)w.location=u;else location.href=u}catch{w&&w.close();toast("Chưa mở được file, thử lại.")}}
+function editDoc(d){form("Sửa tài liệu",`${F("Tên","name",d.name,"text","required")}${F("Thư mục / quy trình (vd: QT10)","folder",d.folder||"")}${F("Công đoạn liên quan","tags",d.tags||"","text",'list="stg"')}<datalist id="stg">${Object.keys(STAGES).map(k=>`<option value="${k}">`).join("")}</datalist>`,
+  v=>{const{id,...old}=d;return db.collection("docs").doc(id).set({...old,...clean(v,["name","folder","tags"])})},
+  async()=>{await files.remove("docs/"+d.id+"."+d.ext);await db.collection("doctext").doc(d.id).delete();await db.collection("docs").doc(d.id).delete();dq.texts&&dq.texts.delete(d.id)})}
+
 /* ---------- Biểu mẫu ---------- */
 function form(title,body,onSave,onDel){
   dlg.innerHTML=`<form><h2 style="margin-top:0">${title}</h2>${body}<div class="row" style="margin-top:14px">${onDel?`<button type="button" class="btn danger" id="del">Xóa</button>`:""}<span class="acts"><button type="button" class="btn" id="cancel">Đóng</button><button class="btn pri" id="save">Lưu</button></span></div></form>`;
@@ -586,11 +641,16 @@ async function importFile(file){
 
 /* ---------- Sự kiện ---------- */
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b||!db||b.closest("form"))return;const d=b.dataset;
-  if(d.tab){tab=d.tab;render();if(tab==="sum")loadSum(true);if(tab==="find")loadFind()}
+  if(d.tab){tab=d.tab;render();if(tab==="sum")loadSum(true);if(tab==="find")loadFind();if(tab==="docs"&&(dq.q||dq.stage))loadTexts()}
   else if(d.find!=null){find.q=d.find;find.max=30;tab="find";render();loadFind();window.scrollTo(0,0)}
   else if(d.act==="findmore"){find.max+=30;render()}
   else if(d.act==="findadd"){const f=findHits().finals[0];editLog({date:today(),customer:f?f.customer:"",style:f?f.style:find.q.trim(),po:f?f.po:"",type:"Final"})}
   else if(b.id==="fab")tab==="final"?editFinal({}):tab==="sample"?editSample({date:sm.mode==="day"?sm.day:today()}):editLog({date:today()});
+  else if(d.docopen)openDoc(d.docopen);
+  else if(d.docedit)editDoc(docs.find(x=>x.id===d.docedit));
+  else if(d.grp!=null){dq.open.has(d.grp)?dq.open.delete(d.grp):dq.open.add(d.grp);render()}
+  else if(d.godoc!=null){dq.q=d.godoc;dq.stage="";tab="docs";render();loadTexts();window.scrollTo(0,0)}
+  else if(d.act==="docmore"){dq.max+=40;render()}
   else if(d.audit!=null)editAudit(audits.find(x=>x.id===d.audit)||{});
   else if(d.act==="sumlist"){sl.on=!sl.on;sl.max=40;render()}
   else if(d.act==="summore"){sl.max+=40;render()}
@@ -616,6 +676,8 @@ document.addEventListener("click",async e=>{const b=e.target.closest("button");i
   else if(d.act==="xfinal")saveXlsx("Lich final.xlsx",[...finals].sort((a,b)=>a.date.localeCompare(b.date)).map(f=>({"Ngày final":dmy(f.date),"Khách hàng":f.customer,"Nhãn":f.brand||"","Màu":f.colors||"","Mã hàng":f.style,"PO":f.po,"Số lượng":f.qty,"Xưởng/Chuyền":f.factory,"Trạng thái":f.status,"Ghi chú":f.note})));
 });
 document.addEventListener("change",async e=>{const t=e.target;if(dlg.contains(t))return;
+  if(t.id==="dfolder"||t.id==="dfiles"){const l=[...t.files];t.value="";return importDocs(l)}
+  if(t.id==="docstage"){dq.stage=t.value;dq.max=40;render();if(t.value)loadTexts();return}
   if(t.id==="sumf"){sl.f=t.value;sl.max=40;render()}
   else if(t.id==="month"&&t.value){month=t.value;watchMonth();render()}
   else if(t.id==="fc"){flt.c=t.value;render()}else if(t.id==="fv"){fl.view=t.value;fl.max=40;render()}else if(t.id==="flc"){fl.c=t.value;fl.max=40;render()}else if(t.id==="ft"){flt.t=t.value;render()}
@@ -630,19 +692,20 @@ document.addEventListener("change",async e=>{const t=e.target;if(dlg.contains(t)
   else if(t.id==="warn"){const n=Math.min(60,Math.max(1,+t.value||7));try{await db.doc("settings/main").set({...settings,warnDays:n})}catch(x){fail(x)}}
   else if(t.dataset.done){try{await db.collection("tasks").doc(t.dataset.done).update({done:true});toast("Đã đánh dấu xong")}catch(x){fail(x)}}
 });
-document.addEventListener("input",e=>{if(e.target.id==="findq"){find.q=e.target.value;find.max=30;render()}else if(e.target.id==="fq"){flt.q=e.target.value;render()}else if(e.target.id==="flq"){fl.q=e.target.value;fl.max=40;render()}});
+document.addEventListener("input",e=>{if(e.target.id==="docq"){dq.q=e.target.value;dq.max=40;render();if(dq.q.trim().length>=2)loadTexts()}else if(e.target.id==="findq"){find.q=e.target.value;find.max=30;render()}else if(e.target.id==="fq"){flt.q=e.target.value;render()}else if(e.target.id==="flq"){fl.q=e.target.value;fl.max=40;render()}});
 
 (async()=>{
   const use=n=>window.claude?window.claude.use(n):null;
   db=await use("db");
   if(!db){main.innerHTML=`<p class="empty">Không mở được dữ liệu ở chế độ xem này. Hãy đăng nhập và mở lại trang.</p>`;return}
-  [assets,dl]=await Promise.all([use("assets"),use("downloads")]);
+  [assets,dl,files]=await Promise.all([use("assets"),use("downloads"),use("files")]);
   const slow=setTimeout(()=>toast("Chưa kết nối được dữ liệu, đang thử lại…"),10000);
   watchMonth();
   let finalsReady=false,settingsReady=false;let samplesReady=false;const trySeed=()=>{};
   db.collection("samples").orderBy("date","desc").limit(100000).onSnapshot(s=>{samples=toList(s);if(!s.metadata||!s.metadata.fromCache)samplesReady=true;render();trySeed()},fail);
   db.collection("finals").orderBy("date","desc").limit(100000).onSnapshot(s=>{clearTimeout(slow);allFinals=toList(s);finals=allFinals.filter(f=>!f.gop);if(!s.metadata||!s.metadata.fromCache)finalsReady=true;render();trySeed()},fail);
   db.collection("audits").orderBy("date","desc").onSnapshot(s=>{audits=toList(s);render()},fail);
+  db.collection("docs").orderBy("name").onSnapshot(s=>{docs=toList(s);dq.texts&&docs.some(d=>d.hasText&&!dq.texts.has(d.id))&&!dq.busy&&(dq.texts=null,dq.q&&loadTexts());render()},fail);
   db.collection("tasks").where("done","==",false).onSnapshot(s=>{tasks=toList(s);render()},fail);
   db.doc("settings/main").onSnapshot(s=>{settings=s.exists?{...s.data()}:{};warn=settings.warnDays||7;if(!s.metadata||!s.metadata.fromCache)settingsReady=true;render();trySeed()},fail);
   loadHist();
